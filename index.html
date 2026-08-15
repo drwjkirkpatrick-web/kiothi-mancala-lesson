@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kiothi — Mancala of the Meru People</title>
+<style>
+/* ============================================================
+   CSS — VISUAL STYLING
+   ============================================================
+   Kiothi uses a dark theme like the other Kenyan game projects.
+   The board is wider (10 pits per row vs Shisima's 9 positions
+   or Giuthi's 6 pits) so we adjust the layout accordingly.
+   ============================================================ */
+body {
+  font-family: 'Georgia', serif;
+  background: #0f0f1e;
+  color: #eee;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  margin: 0;
+  padding: 10px;
+}
+h1 { color: #e0a040; font-size: 1.8em; margin-bottom: 2px; }
+h2 { color: #e0a040; font-size: 1.2em; margin: 15px 0 8px 0; }
+.subtitle { color: #88c; font-size: 0.85em; margin-bottom: 12px; }
+#main-container {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 1400px;
+}
+#left-panel { display: flex; flex-direction: column; gap: 10px; }
+#right-panel { width: 380px; display: flex; flex-direction: column; gap: 10px; }
+.panel {
+  background: #1a1a2e;
+  border-radius: 10px;
+  padding: 15px;
+  box-shadow: 0 3px 15px rgba(0,0,0,0.4);
+}
+#board-panel { padding: 15px; }
+svg { background: #1a1a2e; border-radius: 8px; }
+#status {
+  font-size: 1.1em; font-weight: bold; text-align: center;
+  margin-bottom: 10px; padding: 8px; border-radius: 6px;
+}
+.status-your-turn { background: #2a2a4e; color: #e0a040; }
+.status-ai-turn { background: #2a2a3e; color: #40b0e0; }
+.status-setup { background: #2e2a1a; color: #e0c040; }
+.status-over { background: #2e1a1a; color: #e06060; }
+.player-row {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 10px; border-radius: 6px; margin-bottom: 4px;
+}
+.player-row.active { background: #2a2a4e; }
+.player-dot {
+  width: 16px; height: 16px; border-radius: 50%;
+  display: inline-block; margin-right: 6px; vertical-align: middle;
+}
+.score-display { font-weight: bold; color: #e0a040; }
+label { font-size: 0.85em; color: #88c; display: block; margin-top: 8px; margin-bottom: 3px; }
+select, input[type="range"] {
+  width: 100%; padding: 5px; border-radius: 5px;
+  border: 1px solid #333; background: #0f0f1e; color: #eee; font-size: 0.9em;
+}
+input[type="range"] { padding: 0; }
+button {
+  background: #e0a040; color: #0f0f1e; border: none; padding: 8px 16px;
+  border-radius: 6px; font-size: 0.95em; cursor: pointer; font-weight: bold;
+  width: 100%; margin-top: 6px;
+}
+button:hover { background: #f0b050; }
+button.secondary { background: #3a3a5e; color: #ccc; }
+button.secondary:hover { background: #4a4a6e; }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.control-row { display: flex; gap: 6px; }
+.control-row button { flex: 1; }
+#log {
+  font-size: 0.8em; color: #88c; max-height: 120px; overflow-y: auto;
+  border-top: 1px solid #2a2a4e; padding-top: 8px; margin-top: 8px;
+}
+.pit-label { font-size: 10px; fill: #446; text-anchor: middle; }
+.seed-count { font-size: 18px; font-weight: bold; fill: #eee; text-anchor: middle; }
+.nki-marker {
+  font-size: 9px; fill: #e0a040; text-anchor: middle;
+  pointer-events: none; font-weight: bold;
+}
+.info-box {
+  background: #0a0a1a; border-radius: 6px; padding: 10px; font-size: 0.82em;
+  color: #99b; margin-top: 8px; line-height: 1.5;
+}
+.info-box strong { color: #e0a040; }
+.footer-note {
+  margin-top: 15px; color: #555; font-size: 0.75em; text-align: center; max-width: 800px;
+}
+.tooltip { position: relative; cursor: help; }
+.tooltip:hover::after {
+  content: attr(data-tip); position: absolute; bottom: 120%; left: 50%;
+  transform: translateX(-50%); background: #000; color: #eee; padding: 5px 10px;
+  border-radius: 4px; font-size: 0.75em; white-space: nowrap; z-index: 100;
+}
+.setup-instruction {
+  background: #2e2a1a; border-radius: 6px; padding: 10px;
+  font-size: 0.9em; color: #e0c040; margin-bottom: 10px;
+  text-align: center;
+}
+#move-list { max-height: 200px; overflow-y: auto; }
+.move-entry {
+  padding: 6px; border-radius: 4px; margin-bottom: 3px; cursor: pointer;
+  border: 1px solid transparent; font-size: 0.85em;
+}
+.move-entry:hover { background: #2a2a4e; }
+.move-entry.best { border-color: #e0a040; background: #2a2a1e; }
+.move-score { float: right; font-weight: bold; }
+.heuristic-value { display: inline-block; width: 40px; text-align: right; color: #e0a040; }
+.slider-label { display: inline-block; width: 130px; font-size: 0.8em; }
+#heuristic-panel input[type="range"] { width: 55%; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<h1>Kiothi</h1>
+<p class="subtitle">A traditional mancala game of the Meru people of Kenya — with pre-game setup, capture protection, and chain captures</p>
+
+<div id="main-container">
+
+  <!-- ============ LEFT PANEL: BOARD + CONTROLS ============ -->
+  <div id="left-panel">
+
+    <div class="panel" id="board-panel">
+      <div id="status" class="status-setup">Setup phase — redistribute your seeds</div>
+
+      <div class="player-row" id="p2-row">
+        <span><span class="player-dot" style="background:#40b0e0;"></span>Computer (North)</span>
+        <span>Captured: <span class="score-display" id="p2-score">0</span></span>
+      </div>
+
+      <!--
+        SVG board generated by JavaScript. Layout:
+
+        North (AI):   N0  N1  N2  N3  N4  N5  N6  N7  N8  N9
+                       ↕   ↕   ↕   ↕   ↕   ↕   ↕   ↕   ↕   ↕  (opposite)
+        South (You):  S0  S1  S2  S3  S4  S5  S6  S7  S8  S9
+
+        CCW sowing order: S0→N0→N1→...→N9→S9→S8→...→S1→S0
+
+        Leftmost pits (for chain capture):
+          South's leftmost = S0  (opposite N0, chain goes N0→N1→N2→...)
+          North's leftmost = N9  (opposite S9, chain goes S9→S8→S7→...)
+      -->
+      <svg width="640" height="240" id="board-svg">
+        <g id="board-pits"></g>
+        <g id="board-seeds"></g>
+        <g id="board-highlights"></g>
+        <g id="board-arrows"></g>
+      </svg>
+
+      <div class="player-row active" id="p1-row">
+        <span><span class="player-dot" style="background:#e04040;"></span>You (South)</span>
+        <span>Captured: <span class="score-display" id="p1-score">0</span></span>
+      </div>
+
+      <div class="control-row">
+        <button id="new-game-btn">New Game</button>
+        <button id="confirm-setup-btn" class="secondary" style="display:none;">Confirm Setup</button>
+        <button id="undo-btn" class="secondary" style="display:none;">Undo</button>
+      </div>
+    </div>
+
+    <div class="panel" id="settings-panel">
+      <h2>Game Settings</h2>
+
+      <label for="ai-depth">AI Search Depth: <span id="depth-display">3</span></label>
+      <input type="range" id="ai-depth" min="1" max="5" value="3" step="1">
+
+      <div class="info-box">
+        <strong>Estimated tree size:</strong> <span id="tree-size">~729</span> positions<br>
+        <strong>Branching factor:</strong> ~<span id="branch-factor">9</span> moves per turn
+      </div>
+    </div>
+
+    <div class="panel" id="heuristic-panel">
+      <h2>AI Evaluation Weights
+        <span class="tooltip" data-tip="The AI scores each position using these factors. Change them to see how the AI's strategy changes!">ⓘ</span>
+      </h2>
+      <div>
+        <span class="slider-label">Seeds captured:</span>
+        <input type="range" id="w-capture" min="0" max="10" value="6" step="1">
+        <span class="heuristic-value" id="w-capture-val">6</span>
+      </div>
+      <div>
+        <span class="slider-label">Seeds on your side:</span>
+        <input type="range" id="w-position" min="0" max="5" value="1" step="1">
+        <span class="heuristic-value" id="w-position-val">1</span>
+      </div>
+      <div>
+        <span class="slider-label">Mobility (moves):</span>
+        <input type="range" id="w-mobility" min="0" max="5" value="2" step="1">
+        <span class="heuristic-value" id="w-mobility-val">2</span>
+      </div>
+      <div>
+        <span class="slider-label">Nki protection:</span>
+        <input type="range" id="w-nki" min="0" max="5" value="2" step="1">
+        <span class="heuristic-value" id="w-nki-val">2</span>
+      </div>
+    </div>
+
+  </div><!-- /left-panel -->
+
+  <!-- ============ RIGHT PANEL: AI EXPLORER ============ -->
+  <div id="right-panel">
+
+    <div class="panel" id="info-panel">
+      <h2>How to Play Kiothi</h2>
+      <div class="info-box">
+        <strong>Setup:</strong> Each player has 30 seeds in 5 rightmost pits (6 each).
+        Before play, each player picks one of their pits and redistributes those seeds
+        freely across the board.<br><br>
+        <strong>Sowing:</strong> Take ALL seeds from one of your pits and sow them
+        one-by-one <strong>counterclockwise</strong>. If the last seed lands in a non-empty
+        pit, pick up those seeds and keep sowing (relay).<br><br>
+        <strong>Capture:</strong> When your last seed lands in an empty pit on YOUR row
+        (after crossing the opponent's row), capture the opposite pit's seeds.
+        Pits you've never sown from are <strong>nki</strong> (protected).<br><br>
+        <strong>Chain capture:</strong> If you capture from your leftmost pit, you also
+        capture consecutive non-empty pits beyond the opposite one!<br><br>
+        <strong>Game end:</strong> When a player can't move, the opponent takes all
+        remaining seeds. Most seeds wins!
+      </div>
+    </div>
+
+    <div class="panel" id="ai-panel">
+      <h2>AI Move Explorer</h2>
+      <div class="info-box">
+        When it's the AI's turn, every move it considers appears here with its score.
+      </div>
+      <div id="move-list"></div>
+    </div>
+
+    <div class="panel" id="log-panel">
+      <h2>Game Log</h2>
+      <div id="log"></div>
+    </div>
+
+  </div><!-- /right-panel -->
+
+</div><!-- /main-container -->
+
+<p class="footer-note">
+  Kiothi ("to place" in Kimeru) is a mancala game of the Meru people of Mount Kenya.
+  First described by Bernardo Bernardi in 1959, it is played with nickernut seeds
+  (njodthie) on a large wooden board with 2 rows of 10 pits (boma).
+  The game features a unique pre-game redistribution phase and capture protection
+  through "nki" marking.
+</p>
+
+<script>
+// ============================================================
+// KIOTHI — COMPLETE GAME IMPLEMENTATION
+// ============================================================
+// This file teaches you how to build a mancala game with:
+//
+//   1. PRE-GAME SETUP — redistribute seeds before play starts
+//   2. RELAY SOWING — seeds cascade in one direction (CCW)
+//   3. NKI MARKING — capture protection for unsown pits
+//   4. CAPTURES — steal opponent's seeds by landing in empty pits
+//   5. CHAIN CAPTURES — special rule for leftmost pit
+//   6. AI OPPONENT — minimax with heuristic evaluation
+//
+// This is the third game in a progression:
+//   Shisima (★★) → Giuthi (★★) → Kiothi (★★★) → Bao (★★★★★)
+//
+// New concepts in Kiothi (not in Giuthi):
+//   - Pre-game setup phase (opening theory as a mini-game)
+//   - State tracking beyond the board (nki flags per pit)
+//   - Chain captures with position-dependent rules
+//   - Larger board (2×10 vs 2×6) = bigger search space
+// ============================================================
+
+
+// --------------------------------------------------
+// SECTION 1: DATA STRUCTURES
+// --------------------------------------------------
+// Kiothi uses two rows of 10 pits. We store them as two arrays:
+//   south[] — Player 1's (human) pits, indexed 0 to 9
+//   north[] — Player 2's (AI) pits, indexed 0 to 9
+//
+// Each element is the NUMBER of seeds in that pit.
+//
+// Board layout (10 pits per row):
+//
+//   North (AI):  [N0] [N1] [N2] [N3] [N4] [N5] [N6] [N7] [N8] [N9]
+//                 ↕    ↕    ↕    ↕    ↕    ↕    ↕    ↕    ↕    ↕
+//   South(You):  [S0] [S1] [S2] [S3] [S4] [S5] [S6] [S7] [S8] [S9]
+//
+// Initial setup (6 seeds in the 5 RIGHTMOST pits):
+//   North:  [0] [0] [0] [0] [0] [6] [6] [6] [6] [6]
+//   South:  [0] [0] [0] [0] [0] [6] [6] [6] [6] [6]
+//
+// CCW sowing order (the single circular path seeds travel):
+//   S0→N0→N1→N2→...→N9→S9→S8→...→S1→S0 (20 pits in a loop)
+//
+// "Opposite" pit: S[i] is opposite N[i] (directly across the board)
+//
+// "Leftmost" pit (for chain captures):
+//   South's leftmost = S0 (left end of South's row)
+//   North's leftmost = N9 (left end of North's row, since North faces opposite)
+
+const PLAYER1 = 'S';  // South (human)
+const PLAYER2 = 'N';  // North (AI)
+const NUM_PITS = 10;
+const SEEDS_PER_PIT = 6;
+const PITS_WITH_SEEDS = 5;  // Rightmost 5 pits get seeds
+
+// Heuristic weights (adjustable via sliders)
+let weights = {
+  capture: 6,
+  position: 1,
+  mobility: 2,
+  nki: 2,
+};
+
+// AI search depth
+let aiDepth = 3;
+
+// Game state
+let game = null;
+
+// History for undo
+let history = [];
+
+// Setup phase state
+let setupState = null;
+
+/**
+ * Create a fresh game state with the initial seed distribution.
+ *
+ * The "game state" bundles everything we need to know:
+ *   - south[] and north[] arrays (seed counts per pit)
+ *   - nkiSouth[] and nkiNorth[] (capture protection flags)
+ *   - captures for each player
+ *   - whose turn it is
+ *   - what phase we're in ('setup', 'play', 'gameover')
+ *
+ * NKI EXPLANATION:
+ *   "Nki" means a pit is marked — its seeds CANNOT be captured.
+ *   After the setup phase, all pits with seeds are nki.
+ *   When a player sows from a pit, that pit loses nki status.
+ *   This creates a strategic tradeoff: sowing from a pit activates
+ *   it for future play but removes its capture protection.
+ */
+function createGame() {
+  // Initial: 6 seeds in rightmost 5 pits (indices 5-9)
+  const south = new Array(NUM_PITS).fill(0);
+  const north = new Array(NUM_PITS).fill(0);
+  for (let i = NUM_PITS - PITS_WITH_SEEDS; i < NUM_PITS; i++) {
+    south[i] = SEEDS_PER_PIT;
+    north[i] = SEEDS_PER_PIT;
+  }
+
+  return {
+    south: south,
+    north: north,
+    nkiSouth: new Array(NUM_PITS).fill(false),
+    nkiNorth: new Array(NUM_PITS).fill(false),
+    capturedSouth: 0,
+    capturedNorth: 0,
+    turn: PLAYER1,
+    phase: 'setup',
+    setupDoneSouth: false,
+    setupDoneNorth: false,
+    turnCount: 0,
+  };
+}
+
+/**
+ * Make a deep copy of a game state (for AI simulation and undo).
+ * We create new arrays so changes to the copy don't affect the original.
+ */
+function cloneGame(g) {
+  return {
+    south: g.south.slice(),
+    north: g.north.slice(),
+    nkiSouth: g.nkiSouth.slice(),
+    nkiNorth: g.nkiNorth.slice(),
+    capturedSouth: g.capturedSouth,
+    capturedNorth: g.capturedNorth,
+    turn: g.turn,
+    phase: g.phase,
+    setupDoneSouth: g.setupDoneSouth,
+    setupDoneNorth: g.setupDoneNorth,
+    turnCount: g.turnCount,
+  };
+}
+
+
+// --------------------------------------------------
+// SECTION 2: SOWING — The CCW Path
+// --------------------------------------------------
+// Kiothi sows COUNTERCLOCKWISE only (unlike Giuthi where you choose
+// direction). This means the sowing path is always the same loop.
+//
+// The full loop (20 slots):
+//   S0, N0, N1, N2, N3, N4, N5, N6, N7, N8, N9,
+//   S9, S8, S7, S6, S5, S4, S3, S2, S1
+//   (then wraps back to S0)
+//
+// When sowing from a pit, we start at the NEXT slot after it
+// in this order and skip the source pit on the first lap.
+
+/**
+ * Build the CCW sowing order as an array of {row, index} slots.
+ * @returns {Array<{row: string, index: number}>}
+ */
+function buildSowOrder() {
+  const order = [];
+  // S0 first
+  order.push({ row: 'S', index: 0 });
+  // Then N0 through N9 (left to right along North's row)
+  for (let i = 0; i < NUM_PITS; i++) {
+    order.push({ row: 'N', index: i });
+  }
+  // Then S9 through S1 (right to left along South's row)
+  for (let i = NUM_PITS - 1; i >= 1; i--) {
+    order.push({ row: 'S', index: i });
+  }
+  return order;
+}
+
+/**
+ * Get the pit array reference for a row.
+ */
+function getPitArray(g, row) {
+  return row === 'S' ? g.south : g.north;
+}
+
+/**
+ * Get the nki array reference for a row.
+ */
+function getNkiArray(g, row) {
+  return row === 'S' ? g.nkiSouth : g.nkiNorth;
+}
+
+/**
+ * Get the opposite slot (for captures): S[i] ↔ N[i]
+ */
+function oppositeSlot(slot) {
+  return { row: slot.row === 'S' ? 'N' : 'S', index: slot.index };
+}
+
+/**
+ * Check if a slot is the leftmost pit for a given player.
+ * South's leftmost = S0 (index 0)
+ * North's leftmost = N9 (index NUM_PITS-1)
+ */
+function isLeftmost(row, index) {
+  if (row === 'S') return index === 0;
+  return index === NUM_PITS - 1;
+}
+
+
+// --------------------------------------------------
+// SECTION 3: PRE-GAME SETUP PHASE
+// --------------------------------------------------
+// Kiothi's most unique feature! Before the game begins, each player
+// can take ALL seeds from ONE of their pits and redistribute them
+// freely across ANY pits on the board (including the opponent's!).
+//
+// This creates an "opening theory" mini-game:
+//   - Do you spread seeds for board coverage?
+//   - Do you load up a pit for a big first sowing?
+//   - Do you put seeds in the opponent's pits to make them nki?
+//
+// After setup, all pits that still have seeds are marked as nki
+// (capture-protected). This protection lasts until a player sows
+// from that pit, which removes the nki marking.
+//
+// Setup order: South goes first, then North.
+
+/**
+ * Initialize the setup phase for a player.
+ * The player picks one of their pits (with seeds), takes all seeds
+ * from it, and redistributes them one-by-one to any pit on the board.
+ */
+function startSetup(g, player) {
+  const pits = getPitArray(g, player);
+  return {
+    player: player,
+    sourcePit: -1,       // Which pit they chose to empty (-1 = not chosen yet)
+    hand: 0,              // Seeds in hand to distribute
+    distribution: [],     // Array of {row, index} for each seed placed
+    done: false,
+  };
+}
+
+/**
+ * Player selects a pit to take seeds from during setup.
+ * Returns true if valid (pit has seeds and not already done).
+ */
+function selectSetupPit(g, state, row, index) {
+  if (state.done) return false;
+  if (row !== state.player) return false;
+  const pits = getPitArray(g, row);
+  if (pits[index] === 0) return false;
+  if (state.sourcePit !== -1) return false;  // Already selected
+
+  state.sourcePit = index;
+  state.hand = pits[index];
+  pits[index] = 0;
+  return true;
+}
+
+/**
+ * Player places one seed from their hand into a pit during setup.
+ * Returns true if successful.
+ */
+function placeSetupSeed(g, state, row, index) {
+  if (state.done) return false;
+  if (state.hand === 0) return false;
+  if (state.sourcePit === -1) return false;
+
+  const pits = getPitArray(g, row);
+  pits[index]++;
+  state.hand--;
+  state.distribution.push({ row, index });
+
+  if (state.hand === 0) {
+    // Distribution complete
+    state.done = true;
+  }
+  return true;
+}
+
+/**
+ * AI setup phase: simple heuristic redistribution.
+ * The AI picks the rightmost pit (most seeds) and spreads them
+ * across empty pits on its own side for better board coverage.
+ */
+function aiSetupChoice(g) {
+  const pits = getPitArray(g, PLAYER2);
+  const nki = getNkiArray(g, PLAYER2);
+
+  // Pick the pit with the most seeds (usually index 5 or 9)
+  let bestPit = NUM_PITS - PITS_WITH_SEEDS;
+  let maxSeeds = 0;
+  for (let i = 0; i < NUM_PITS; i++) {
+    if (pits[i] > maxSeeds) {
+      maxSeeds = pits[i];
+      bestPit = i;
+    }
+  }
+
+  // Take all seeds from that pit
+  const seeds = pits[bestPit];
+  pits[bestPit] = 0;
+
+  // Redistribute: spread seeds across empty pits on own side,
+  // then remaining seeds go to the source pit area
+  const emptyPits = [];
+  for (let i = 0; i < NUM_PITS; i++) {
+    if (pits[i] === 0) emptyPits.push(i);
+  }
+
+  // Distribute one seed to each empty pit, then rest to center pits
+  let hand = seeds;
+  const distribution = [];
+  for (const idx of emptyPits) {
+    if (hand === 0) break;
+    pits[idx]++;
+    hand--;
+    distribution.push({ row: 'N', index: idx });
+  }
+  // Put remaining seeds back spread across middle pits
+  while (hand > 0) {
+    for (let i = 3; i < 7 && hand > 0; i++) {
+      pits[i]++;
+      hand--;
+      distribution.push({ row: 'N', index: i });
+    }
+  }
+
+  return { sourcePit: bestPit, distribution };
+}
+
+/**
+ * Mark all pits with seeds as nki after setup is complete for a player.
+ */
+function markNkiAfterSetup(g, player) {
+  const pits = getPitArray(g, player);
+  const nki = getNkiArray(g, player);
+  for (let i = 0; i < NUM_PITS; i++) {
+    if (pits[i] > 0) nki[i] = true;
+  }
+}
+
+
+// --------------------------------------------------
+// SECTION 4: MOVE EXECUTION — Sow, Relay, Capture
+// --------------------------------------------------
+// A "move" in Kiothi is simpler than Giuthi in some ways (only one
+// direction) but more complex in others (nki tracking, chain captures).
+//
+// The move function:
+//   1. Picks up all seeds from the source pit
+//   2. Removes nki marking from the source pit (it's been sown from)
+//   3. Sows seeds one-by-one CCW, skipping the source pit on lap 1
+//   4. If last seed lands in non-empty pit: RELAY (pick up and continue)
+//   5. When last seed lands in empty pit:
+//      a. If in opponent's row → turn over
+//      b. If in YOUR row AND you crossed opponent's row → CAPTURE
+//      c. Chain capture if landing in leftmost pit
+//   6. Switch turns (or end game if no moves)
+
+/**
+ * Execute a full move (sowing + relay + captures).
+ *
+ * @param {object} g - Game state (will be modified in place)
+ * @param {string} startRow - 'S' or 'N'
+ * @param {number} startIndex - Pit index (0-9)
+ * @returns {object} Move result with details for logging/animation
+ */
+function executeMove(g, startRow, startIndex) {
+  const n = NUM_PITS;
+  const sowOrder = buildSowOrder();
+  const totalSlots = 2 * n;  // 20
+
+  // Find the source pit's position in the sowing order
+  let startPos = sowOrder.findIndex(s => s.row === startRow && s.index === startIndex);
+  if (startPos === -1) return null;
+
+  const pits = { S: g.south, N: g.north };
+  const sourceKey = startRow + startIndex;
+
+  // Pick up all seeds from the source pit
+  let hand = pits[startRow][startIndex];
+  if (hand === 0) return null;  // Can't play from empty pit
+
+  pits[startRow][startIndex] = 0;
+
+  // Remove nki marking from the source pit (it's been sown from!)
+  const nkiArr = getNkiArray(g, startRow);
+  nkiArr[startIndex] = false;
+
+  // Track sowing details
+  const steps = [];        // For animation: each seed drop
+  let sowedIntoEnemy = false;
+  let totalLaps = 0;
+  let currentPos = (startPos + 1) % totalSlots;  // Start from next pit
+
+  // Sowing loop: continue until hand is empty
+  while (hand > 0) {
+    totalLaps++;
+    let lapsThisRound = 0;
+
+    while (hand > 0) {
+      const slot = sowOrder[currentPos];
+      const slotKey = slot.row + slot.index;
+
+      // Skip the source pit on the first lap only
+      // (After lap 1, the source pit may receive seeds)
+      if (slotKey === sourceKey && totalLaps === 1) {
+        currentPos = (currentPos + 1) % totalSlots;
+        continue;
+      }
+
+      // Drop a seed
+      pits[slot.row][slot.index]++;
+      hand--;
+
+      // Track if we sowed into enemy territory
+      const isEnemy = (startRow === 'S' && slot.row === 'N') ||
+                      (startRow === 'N' && slot.row === 'S');
+      if (isEnemy) sowedIntoEnemy = true;
+
+      steps.push({
+        row: slot.row,
+        index: slot.index,
+        lap: totalLaps,
+      });
+
+      // If hand is empty, check what happened
+      if (hand === 0) {
+        // Last seed dropped here. Check if this pit was empty before
+        // (i.e., it now has exactly 1 seed)
+        if (pits[slot.row][slot.index] === 1) {
+          // Landed in an empty pit! Check capture rules
+          const captureResult = checkCapture(g, startRow, slot, sowedIntoEnemy);
+          return {
+            startRow,
+            startIndex,
+            endRow: slot.row,
+            endIndex: slot.index,
+            steps,
+            sowedIntoEnemy,
+            totalLaps,
+            capture: captureResult,
+          };
+        } else {
+          // Last seed landed in a non-empty pit — RELAY!
+          // Pick up all seeds from this pit and continue sowing
+          hand = pits[slot.row][slot.index];
+          pits[slot.row][slot.index] = 0;
+
+          // Remove nki from this pit too (relay sowing counts as sowing from it)
+          const relayNki = getNkiArray(g, slot.row);
+          relayNki[slot.index] = false;
+
+          currentPos = (currentPos + 1) % totalSlots;
+          // Continue the outer while loop for another lap
+          break;  // Break inner loop, continue outer loop
+        }
+      }
+
+      currentPos = (currentPos + 1) % totalSlots;
+      lapsThisRound++;
+    }
+  }
+
+  // Shouldn't reach here, but just in case
+  return {
+    startRow, startIndex, steps, sowedIntoEnemy, totalLaps, capture: null
+  };
+}
+
+
+// --------------------------------------------------
+// SECTION 5: CAPTURE LOGIC — Normal + Chain Captures
+// --------------------------------------------------
+// Captures in Kiothi have three conditions:
+//
+// 1. Last seed lands in an EMPTY pit on YOUR row
+// 2. The sowing crossed into the opponent's row
+// 3. The opponent's opposite pit has seeds AND is not nki
+//
+// If all conditions met:
+//   - Capture the last seed itself (it goes to your store)
+//   - Capture seeds from the opponent's opposite pit
+//
+// CHAIN CAPTURE (special rule):
+//   If the capture happened in your LEFTMOST pit:
+//   - Also capture from consecutive non-empty, non-nki pits
+//     in the opponent's row, following the sowing direction
+//
+//   For South (leftmost = S0):
+//     Opposite is N0, chain goes N0 → N1 → N2 → ...
+//   For North (leftmost = N9):
+//     Opposite is S9, chain goes S9 → S8 → S7 → ...
+
+/**
+ * Check and execute captures based on where the last seed landed.
+ *
+ * @param {object} g - Game state
+ * @param {string} playerRow - The capturing player's row ('S' or 'N')
+ * @param {object} landSlot - {row, index} where the last seed landed
+ * @param {boolean} sowedIntoEnemy - Whether sowing crossed enemy row
+ * @returns {object|null} Capture details or null
+ */
+function checkCapture(g, playerRow, landSlot, sowedIntoEnemy) {
+  // Capture only if landing on YOUR row
+  if (landSlot.row !== playerRow) return null;
+
+  // Must have sowed into enemy territory
+  if (!sowedIntoEnemy) return null;
+
+  // Find the opposite pit (in opponent's row)
+  const opp = oppositeSlot(landSlot);
+  const oppPits = getPitArray(g, opp.row);
+  const oppNki = getNkiArray(g, opp.row);
+
+  // Check if opposite pit has seeds and is not nki-protected
+  if (oppPits[opp.index] === 0) return null;
+  if (oppNki[opp.index]) return null;
+
+  // CAPTURE! Collect seeds from the opposite pit
+  let captured = oppPits[opp.index];
+  const capturedPits = [{ row: opp.row, index: opp.index, seeds: oppPits[opp.index] }];
+  oppPits[opp.index] = 0;
+
+  // The last seed itself is also captured (it was the one that triggered capture)
+  // It's already in the pit, so we need to remove it and add to captured count
+  const landPits = getPitArray(g, landSlot.row);
+  captured += landPits[landSlot.index];  // The last seed (1)
+  landPits[landSlot.index] = 0;
+
+  // CHAIN CAPTURE: check if we landed in the leftmost pit
+  if (isLeftmost(landSlot.row, landSlot.index)) {
+    // Chain capture: follow consecutive non-empty, non-nki pits
+    // in the opponent's row, in the sowing direction
+    //
+    // For South's leftmost (S0): opposite is N0, chain goes N1, N2, N3, ...
+    // For North's leftmost (N9): opposite is S9, chain goes S8, S7, S6, ...
+
+    let chainIndex = opp.index;
+    // Direction of chain: +1 for N0→N1→N2 (South capturing), -1 for S9→S8→S7 (North capturing)
+    const chainDir = (playerRow === 'S') ? 1 : -1;
+
+    while (true) {
+      chainIndex += chainDir;
+      if (chainIndex < 0 || chainIndex >= NUM_PITS) break;
+
+      // Stop if pit is empty or nki-protected
+      if (oppPits[chainIndex] === 0) break;
+      if (oppNki[chainIndex]) break;
+
+      // Capture this pit!
+      captured += oppPits[chainIndex];
+      capturedPits.push({ row: opp.row, index: chainIndex, seeds: oppPits[chainIndex] });
+      oppPits[chainIndex] = 0;
+    }
+  }
+
+  // Add captured seeds to the player's store
+  if (playerRow === 'S') {
+    g.capturedSouth += captured;
+  } else {
+    g.capturedNorth += captured;
+  }
+
+  return {
+    captured: captured,
+    pits: capturedPits,
+    landSlot: landSlot,
+    isChain: capturedPits.length > 1,
+  };
+}
+
+
+// --------------------------------------------------
+// SECTION 6: LEGAL MOVES & GAME END
+// --------------------------------------------------
+
+/**
+ * Get all legal moves for a player.
+ * A move is legal if the pit has at least 1 seed.
+ * @returns {Array<{row: string, index: number}>}
+ */
+function getValidMoves(g, player) {
+  const pits = getPitArray(g, player);
+  const moves = [];
+  for (let i = 0; i < NUM_PITS; i++) {
+    if (pits[i] > 0) {
+      moves.push({ row: player, index: i });
+    }
+  }
+  return moves;
+}
+
+/**
+ * Check if the game is over.
+ * Game ends when a player has no legal moves (all pits empty).
+ * The opponent then captures all remaining seeds on the board.
+ */
+function checkGameOver(g) {
+  const southMoves = getValidMoves(g, PLAYER1);
+  const northMoves = getValidMoves(g, PLAYER2);
+
+  if (southMoves.length === 0 || northMoves.length === 0) {
+    // Game over — opponent captures all remaining seeds
+    let remaining = 0;
+    for (let i = 0; i < NUM_PITS; i++) {
+      remaining += g.south[i] + g.north[i];
+      g.south[i] = 0;
+      g.north[i] = 0;
+    }
+    // The player who CAN still move gets the remaining seeds
+    if (southMoves.length === 0 && northMoves.length > 0) {
+      g.capturedNorth += remaining;
+    } else if (northMoves.length === 0 && southMoves.length > 0) {
+      g.capturedSouth += remaining;
+    } else {
+      // Both can't move — split evenly (shouldn't happen normally)
+      g.capturedSouth += Math.floor(remaining / 2);
+      g.capturedNorth += Math.ceil(remaining / 2);
+    }
+    g.phase = 'gameover';
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Get total seeds for a player (on board + captured).
+ */
+function totalSeeds(g, player) {
+  const pits = getPitArray(g, player);
+  let board = 0;
+  for (let i = 0; i < NUM_PITS; i++) board += pits[i];
+  return board + (player === 'S' ? g.capturedSouth : g.capturedNorth);
+}
+
+
+// --------------------------------------------------
+// SECTION 7: AI — Minimax with Heuristic Evaluation
+// --------------------------------------------------
+// Kiothi's search space is much larger than Giuthi's (20 pits vs 12,
+// and the nki tracking adds state complexity). A depth-3 search
+// already evaluates ~729 positions, and depth 5 reaches ~59,000.
+//
+// The heuristic evaluation considers:
+//   1. Seeds captured (most important — it's the win condition)
+//   2. Seeds on your side (board control)
+//   3. Mobility (number of legal moves — being stuck = losing)
+//   4. Nki protection (protected pits are safer)
+
+/**
+ * Heuristic evaluation of a game state from a player's perspective.
+ * Positive = good for the player, negative = good for opponent.
+ */
+function evaluate(g, player) {
+  const opp = player === 'S' ? 'N' : 'S';
+
+  // Factor 1: Seeds captured (the win condition)
+  const myCaptured = player === 'S' ? g.capturedSouth : g.capturedNorth;
+  const oppCaptured = player === 'S' ? g.capturedNorth : g.capturedSouth;
+  const captureDiff = (myCaptured - oppCaptured) * weights.capture;
+
+  // Factor 2: Seeds on your side (board control)
+  let mySeeds = 0, oppSeeds = 0;
+  for (let i = 0; i < NUM_PITS; i++) {
+    mySeeds += getPitArray(g, player)[i];
+    oppSeeds += getPitArray(g, opp)[i];
+  }
+  const positionDiff = (mySeeds - oppSeeds) * weights.position;
+
+  // Factor 3: Mobility (number of legal moves)
+  const myMoves = getValidMoves(g, player).length;
+  const oppMoves = getValidMoves(g, opp).length;
+  const mobilityDiff = (myMoves - oppMoves) * weights.mobility;
+
+  // Factor 4: Nki protection (how many of your pits are still protected)
+  const myNki = getNkiArray(g, player);
+  let myProtected = 0;
+  for (let i = 0; i < NUM_PITS; i++) {
+    if (myNki[i]) myProtected++;
+  }
+  const nkiScore = myProtected * weights.nki;
+
+  return captureDiff + positionDiff + mobilityDiff + nkiScore;
+}
+
+/**
+ * Minimax with alpha-beta pruning.
+ *
+ * @param {object} g - Game state
+ * @param {number} depth - Remaining search depth
+ * @param {boolean} isMaximizing - True if AI's turn
+ * @param {number} alpha - Best score for maximizing player
+ * @param {number} beta - Best score for minimizing player
+ * @param {string} aiPlayer - Which player is the AI
+ * @returns {number} Score
+ */
+function minimax(g, depth, isMaximizing, alpha, beta, aiPlayer) {
+  // Check terminal conditions
+  if (checkGameOver(g)) {
+    const myCap = aiPlayer === 'S' ? g.capturedSouth : g.capturedNorth;
+    const oppCap = aiPlayer === 'S' ? g.capturedNorth : g.capturedSouth;
+    return (myCap - oppCap) * 100;  // Large score for win/loss
+  }
+
+  if (depth === 0) {
+    return evaluate(g, aiPlayer);
+  }
+
+  const currentPlayer = isMaximizing ? aiPlayer :
+    (aiPlayer === 'S' ? 'N' : 'S');
+  const moves = getValidMoves(g, currentPlayer);
+
+  if (moves.length === 0) {
+    // No moves — opponent gets remaining seeds
+    checkGameOver(g);
+    const myCap = aiPlayer === 'S' ? g.capturedSouth : g.capturedNorth;
+    const oppCap = aiPlayer === 'S' ? g.capturedNorth : g.capturedSouth;
+    return (myCap - oppCap) * 100;
+  }
+
+  if (isMaximizing) {
+    let bestScore = -Infinity;
+    for (const move of moves) {
+      const gCopy = cloneGame(g);
+      executeMove(gCopy, move.row, move.index);
+      const score = minimax(gCopy, depth - 1, false, alpha, beta, aiPlayer);
+      bestScore = Math.max(bestScore, score);
+      alpha = Math.max(alpha, score);
+      if (beta <= alpha) break;  // Alpha-beta pruning
+    }
+    return bestScore;
+  } else {
+    let bestScore = Infinity;
+    for (const move of moves) {
+      const gCopy = cloneGame(g);
+      executeMove(gCopy, move.row, move.index);
+      const score = minimax(gCopy, depth - 1, true, alpha, beta, aiPlayer);
+      bestScore = Math.min(bestScore, score);
+      beta = Math.min(beta, score);
+      if (beta <= alpha) break;  // Alpha-beta pruning
+    }
+    return bestScore;
+  }
+}
+
+/**
+ * Find the best move for the AI using minimax.
+ * Returns the move and its score.
+ */
+function findBestMove(g, depth) {
+  const aiPlayer = g.turn;
+  const moves = getValidMoves(g, aiPlayer);
+  if (moves.length === 0) return null;
+
+  let bestMove = null;
+  let bestScore = -Infinity;
+  const moveScores = [];
+
+  for (const move of moves) {
+    const gCopy = cloneGame(g);
+    executeMove(gCopy, move.row, move.index);
+    const score = minimax(gCopy, depth - 1, false, -Infinity, Infinity, aiPlayer);
+    moveScores.push({ move, score });
+    if (score > bestScore) {
+      bestScore = score;
+      bestMove = move;
+    }
+  }
+
+  // Sort by score for display
+  moveScores.sort((a, b) => b.score - a.score);
+  return { bestMove, bestScore, moveScores };
+}
+
+
+// ============================================================
+// SECTION 8: BOARD RENDERING — SVG Drawing
+// ============================================================
+// The board is drawn as SVG with two rows of 10 pit circles.
+// Seeds are shown as numbers inside each pit.
+// Nki-protected pits get a small "✦" marker.
+// Highlights show selected pits and valid moves.
+
+const PIT_RADIUS = 28;
+const PIT_GAP = 8;
+const PIT_SPACING = (PIT_RADIUS * 2) + PIT_GAP;
+const BOARD_LEFT_MARGIN = 30;
+const BOARD_TOP_MARGIN = 20;
+const ROW_SPACING = 80;
+const SVG_WIDTH = BOARD_LEFT_MARGIN * 2 + NUM_PITS * PIT_SPACING;
+const SVG_HEIGHT = BOARD_TOP_MARGIN * 2 + ROW_SPACING + 20;
+
+/**
+ * Get SVG coordinates for a pit.
+ * South row (bottom): S0 on left, S9 on right
+ * North row (top): N0 on left, N9 on right
+ */
+function getPitCoords(row, index) {
+  const x = BOARD_LEFT_MARGIN + PIT_RADIUS + index * PIT_SPACING;
+  if (row === 'S') {
+    return { x, y: BOARD_TOP_MARGIN + ROW_SPACING + PIT_RADIUS };
+  } else {
+    return { x, y: BOARD_TOP_MARGIN + PIT_RADIUS };
+  }
+}
+
+/**
+ * Render the full board: pits, seeds, highlights, nki markers.
+ */
+function renderBoard() {
+  const pitsLayer = document.getElementById('board-pits');
+  const seedsLayer = document.getElementById('board-seeds');
+  const hlLayer = document.getElementById('board-highlights');
+  const arrowsLayer = document.getElementById('board-arrows');
+
+  // Clear all layers
+  pitsLayer.innerHTML = '';
+  seedsLayer.innerHTML = '';
+  hlLayer.innerHTML = '';
+  arrowsLayer.innerHTML = '';
+
+  // Draw pits for both rows
+  for (const row of ['N', 'S']) {
+    const pits = getPitArray(game, row);
+    const nki = getNkiArray(game, row);
+    const isPlayerRow = row === game.turn && game.phase === 'play';
+
+    for (let i = 0; i < NUM_PITS; i++) {
+      const { x, y } = getPitCoords(row, i);
+
+      // Pit circle
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', x);
+      circle.setAttribute('cy', y);
+      circle.setAttribute('r', PIT_RADIUS);
+      circle.setAttribute('fill', isPlayerRow ? '#1a3050' : '#152030');
+      circle.setAttribute('stroke', row === 'S' ? '#e04040' : '#40b0e0');
+      circle.setAttribute('stroke-width', '2');
+      circle.setAttribute('class', 'pit-circle');
+      circle.setAttribute('data-row', row);
+      circle.setAttribute('data-index', i);
+      circle.style.cursor = 'pointer';
+
+      // Highlight if in setup phase and this is player's row
+      if (game.phase === 'setup' && setupState && row === setupState.player) {
+        if (setupState.sourcePit === -1 && pits[i] > 0) {
+          circle.setAttribute('fill', '#2a3a50');
+        } else if (setupState.sourcePit !== -1 && setupState.hand > 0) {
+          circle.setAttribute('fill', '#2a3a30');
+        }
+      }
+
+      // Highlight valid move pits during play
+      if (game.phase === 'play' && isPlayerRow && pits[i] > 0 && row === PLAYER1) {
+        circle.setAttribute('fill', '#1a4050');
+      }
+
+      circle.addEventListener('click', () => handlePitClick(row, i));
+      pitsLayer.appendChild(circle);
+
+      // Seed count
+      if (pits[i] > 0) {
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', x);
+        text.setAttribute('y', y + 6);
+        text.setAttribute('class', 'seed-count');
+        text.textContent = pits[i];
+        text.style.pointerEvents = 'none';
+        seedsLayer.appendChild(text);
+      }
+
+      // Nki marker
+      if (nki[i]) {
+        const nkiText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        nkiText.setAttribute('x', x);
+        nkiText.setAttribute('y', y - PIT_RADIUS - 2);
+        nkiText.setAttribute('class', 'nki-marker');
+        nkiText.textContent = '✦';
+        nkiText.style.pointerEvents = 'none';
+        seedsLayer.appendChild(nkiText);
+      }
+
+      // Pit label
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', x);
+      label.setAttribute('y', y + PIT_RADIUS + 14);
+      label.setAttribute('class', 'pit-label');
+      label.textContent = row.toLowerCase() + i;
+      label.style.pointerEvents = 'none';
+      pitsLayer.appendChild(label);
+    }
+  }
+
+  // Draw sowing direction arrow (CCW)
+  drawSowArrow(arrowsLayer);
+
+  // Update scores
+  document.getElementById('p1-score').textContent = game.capturedSouth;
+  document.getElementById('p2-score').textContent = game.capturedNorth;
+
+  // Update active player highlight
+  document.getElementById('p1-row').classList.toggle('active', game.turn === PLAYER1 && game.phase === 'play');
+  document.getElementById('p2-row').classList.toggle('active', game.turn === PLAYER2 && game.phase === 'play');
+}
+
+/**
+ * Draw a curved arrow showing the CCW sowing direction.
+ */
+function drawSowArrow(layer) {
+  const cx = SVG_WIDTH / 2;
+  const cy = BOARD_TOP_MARGIN + PIT_RADIUS + ROW_SPACING / 2;
+
+  // Circular arrow path
+  const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const r = 15;
+  // Small arc with arrowhead, positioned in center of board
+  const startX = cx + r;
+  const startY = cy;
+  const endX = cx;
+  const endY = cy - r;
+  arrow.setAttribute('d', `M ${startX} ${startY} A ${r} ${r} 0 0 0 ${endX} ${endY} l -3 -3 M ${endX} ${endY} l 3 -3`);
+  arrow.setAttribute('stroke', '#e0a040');
+  arrow.setAttribute('stroke-width', '2');
+  arrow.setAttribute('fill', 'none');
+  arrow.setAttribute('opacity', '0.4');
+  layer.appendChild(arrow);
+
+  // Label
+  const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  label.setAttribute('x', cx);
+  label.setAttribute('y', cy + 4);
+  label.setAttribute('text-anchor', 'middle');
+  label.setAttribute('font-size', '9');
+  label.setAttribute('fill', '#e0a040');
+  label.setAttribute('opacity', '0.4');
+  label.style.pointerEvents = 'none';
+  label.textContent = 'CCW';
+  layer.appendChild(label);
+}
+
+/**
+ * Highlight a pit (for selected pit during setup or last move).
+ */
+function highlightPit(row, index, color) {
+  const hlLayer = document.getElementById('board-highlights');
+  const { x, y } = getPitCoords(row, index);
+
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  ring.setAttribute('cx', x);
+  ring.setAttribute('cy', y);
+  ring.setAttribute('r', PIT_RADIUS + 4);
+  ring.setAttribute('fill', 'none');
+  ring.setAttribute('stroke', color);
+  ring.setAttribute('stroke-width', '3');
+  ring.style.pointerEvents = 'none';
+  hlLayer.appendChild(ring);
+}
+
+
+// ============================================================
+// SECTION 9: UI EVENT HANDLING & GAME LOOP
+// ============================================================
+
+/**
+ * Handle a pit click. Behavior depends on the game phase.
+ */
+function handlePitClick(row, index) {
+  if (game.phase === 'gameover') return;
+
+  // SETUP PHASE: Player picks a pit, then distributes seeds
+  if (game.phase === 'setup') {
+    handleSetupClick(row, index);
+    return;
+  }
+
+  // PLAY PHASE: Only handle clicks on human's pits during human's turn
+  if (game.phase !== 'play') return;
+  if (game.turn !== PLAYER1) return;
+  if (row !== PLAYER1) return;
+
+  // Execute the move
+  const pits = getPitArray(game, row);
+  if (pits[index] === 0) return;  // Can't play from empty pit
+
+  // Save state for undo
+  history.push(cloneGame(game));
+
+  const result = executeMove(game, row, index);
+  if (!result) return;
+
+  // Log the move
+  logMove(result);
+
+  // Check game over
+  if (checkGameOver(game)) {
+    renderBoard();
+    showGameOver();
+    return;
+  }
+
+  // Switch turns
+  game.turn = game.turn === PLAYER1 ? PLAYER2 : PLAYER1;
+  game.turnCount++;
+  renderBoard();
+
+  // If it's AI's turn, let it think
+  if (game.turn === PLAYER2 && game.phase === 'play') {
+    setTimeout(() => aiTurn(), 500);
+  }
+}
+
+/**
+ * Handle clicks during the setup phase.
+ * Phase 1: Player clicks one of their pits to select it (take all seeds)
+ * Phase 2: Player clicks any pit to place one seed there
+ */
+function handleSetupClick(row, index) {
+  if (!setupState || setupState.done) return;
+  if (setupState.player !== PLAYER1) return;  // Only human does interactive setup
+
+  const pits = getPitArray(game, setupState.player);
+
+  if (setupState.sourcePit === -1) {
+    // Phase 1: Select a pit with seeds
+    if (row !== setupState.player) return;
+    if (pits[index] === 0) return;
+
+    if (selectSetupPit(game, setupState, row, index)) {
+      updateStatus(`Setup: You took ${setupState.hand} seeds from ${row}${index}. Click any pit to place them.`, 'status-setup');
+      renderBoard();
+    }
+  } else {
+    // Phase 2: Place seeds one at a time
+    if (setupState.hand === 0) return;
+
+    if (placeSetupSeed(game, setupState, row, index)) {
+      const remaining = setupState.hand;
+      if (remaining > 0) {
+        updateStatus(`Setup: ${remaining} seeds left to place. Click any pit.`, 'status-setup');
+      } else {
+        // Setup complete for this player
+        markNkiAfterSetup(game, setupState.player);
+        setupState.done = true;
+        game.setupDoneSouth = true;
+        renderBoard();
+        proceedAfterSetup();
+      }
+      renderBoard();
+    }
+  }
+}
+
+/**
+ * After human setup is done, do AI setup and start the game.
+ */
+function proceedAfterSetup() {
+  // AI setup
+  if (!game.setupDoneNorth) {
+    updateStatus('Computer is setting up...', 'status-ai-turn');
+    setTimeout(() => {
+      const aiSetup = aiSetupChoice(game);
+      // Mark nki for North after setup
+      markNkiAfterSetup(game, PLAYER2);
+      game.setupDoneNorth = true;
+      log(`AI setup: took seeds from N${aiSetup.sourcePit}, redistributed ${aiSetup.distribution.length} seeds`);
+      renderBoard();
+      // Start the actual game
+      startPlayPhase();
+    }, 800);
+  } else {
+    startPlayPhase();
+  }
+}
+
+/**
+ * Transition from setup to play phase.
+ */
+function startPlayPhase() {
+  game.phase = 'play';
+  game.turn = PLAYER1;  // South goes first
+  setupState = null;
+  document.getElementById('confirm-setup-btn').style.display = 'none';
+  updateStatus('Your turn — click a pit with seeds to sow', 'status-your-turn');
+  renderBoard();
+}
+
+/**
+ * Execute the AI's turn.
+ */
+function aiTurn() {
+  if (game.phase !== 'play' || game.turn !== PLAYER2) return;
+
+  updateStatus('Computer is thinking...', 'status-ai-turn');
+
+  // Use setTimeout to let UI update before heavy computation
+  setTimeout(() => {
+    const result = findBestMove(game, aiDepth);
+    if (!result || !result.bestMove) {
+      // No moves — game over
+      checkGameOver(game);
+      renderBoard();
+      showGameOver();
+      return;
+    }
+
+    // Execute the AI's best move
+    const moveResult = executeMove(game, result.bestMove.row, result.bestMove.index);
+
+    // Display AI move analysis
+    displayAIMoves(result.moveScores);
+
+    // Log the move
+    logAIMove(result.bestMove, result.bestScore, moveResult);
+
+    // Check game over
+    if (checkGameOver(game)) {
+      renderBoard();
+      showGameOver();
+      return;
+    }
+
+    // Switch turns
+    game.turn = PLAYER1;
+    game.turnCount++;
+    updateStatus('Your turn — click a pit with seeds to sow', 'status-your-turn');
+    renderBoard();
+  }, 100);
+}
+
+/**
+ * Display the AI's move analysis in the move explorer panel.
+ */
+function displayAIMoves(moveScores) {
+  const moveList = document.getElementById('move-list');
+  moveList.innerHTML = '';
+
+  for (const { move, score } of moveScores.slice(0, 10)) {
+    const entry = document.createElement('div');
+    entry.className = 'move-entry';
+    if (move === moveScores[0].move) entry.classList.add('best');
+    // Safe DOM construction — all values are game-internal (row: 'S'/'N', index/score: numbers)
+    entry.textContent = `${move.row}${move.index} `;
+    const scoreSpan = document.createElement('span');
+    scoreSpan.className = 'move-score';
+    scoreSpan.textContent = `${score > 0 ? '+' : ''}${score.toFixed(0)}`;
+    entry.appendChild(scoreSpan);
+    moveList.appendChild(entry);
+  }
+}
+
+/**
+ * Show game over state.
+ */
+function showGameOver() {
+  const sScore = game.capturedSouth;
+  const nScore = game.capturedNorth;
+  let msg;
+  if (sScore > nScore) {
+    msg = `🎉 You win! ${sScore} to ${nScore}`;
+  } else if (nScore > sScore) {
+    msg = `🤖 Computer wins! ${nScore} to ${sScore}`;
+  } else {
+    msg = `🤝 It's a tie! ${sScore} to ${nScore}`;
+  }
+  updateStatus(msg, 'status-over');
+  log(msg);
+}
+
+/**
+ * Update the status bar.
+ */
+function updateStatus(msg, className) {
+  const status = document.getElementById('status');
+  status.textContent = msg;
+  status.className = className;
+}
+
+/**
+ * Log a message to the game log.
+ */
+function log(msg) {
+  const logEl = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.textContent = `• ${msg}`;
+  logEl.insertBefore(entry, logEl.firstChild);
+}
+
+/**
+ * Log a human move.
+ */
+function logMove(result) {
+  let msg = `You: S${result.startIndex} → ${result.endRow}${result.endIndex}`;
+  if (result.capture) {
+    msg += ` (captured ${result.capture.captured}`;
+    if (result.capture.isChain) msg += ' CHAIN';
+    msg += ')';
+  }
+  log(msg);
+}
+
+/**
+ * Log an AI move.
+ */
+function logAIMove(move, score, result) {
+  let msg = `AI: N${move.index} (score ${score.toFixed(0)})`;
+  if (result && result.capture) {
+    msg += ` (captured ${result.capture.captured}`;
+    if (result.capture.isChain) msg += ' CHAIN';
+    msg += ')';
+  }
+  log(msg);
+}
+
+
+// ============================================================
+// SECTION 10: INITIALIZATION & EVENT LISTENERS
+// ============================================================
+
+/**
+ * Start a new game.
+ */
+function newGame() {
+  game = createGame();
+  history = [];
+  setupState = startSetup(game, PLAYER1);
+
+  // Reset UI
+  document.getElementById('move-list').innerHTML = '';
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('confirm-setup-btn').style.display = 'none';
+  document.getElementById('undo-btn').style.display = 'none';
+
+  updateStatus(
+    'Setup phase: Click one of your pits (S5-S9) to take its seeds, then place them anywhere.',
+    'status-setup'
+  );
+  renderBoard();
+  updateTreeSizeEstimate();
+}
+
+/**
+ * Estimate and display the game tree size.
+ */
+function updateTreeSizeEstimate() {
+  const branchFactor = 9;  // ~9 pits with seeds on average
+  const treeSize = Math.pow(branchFactor, aiDepth);
+  document.getElementById('tree-size').textContent = `~${treeSize.toLocaleString()}`;
+  document.getElementById('branch-factor').textContent = branchFactor;
+}
+
+// Event listeners
+document.getElementById('new-game-btn').addEventListener('click', newGame);
+
+document.getElementById('ai-depth').addEventListener('input', (e) => {
+  aiDepth = parseInt(e.target.value);
+  document.getElementById('depth-display').textContent = aiDepth;
+  updateTreeSizeEstimate();
+});
+
+// Heuristic weight sliders
+['capture', 'position', 'mobility', 'nki'].forEach(key => {
+  const slider = document.getElementById(`w-${key}`);
+  const display = document.getElementById(`w-${key}-val`);
+  slider.addEventListener('input', (e) => {
+    weights[key] = parseInt(e.target.value);
+    display.textContent = e.target.value;
+  });
+});
+
+// Set SVG dimensions
+const boardSvg = document.getElementById('board-svg');
+boardSvg.setAttribute('width', SVG_WIDTH);
+boardSvg.setAttribute('height', SVG_HEIGHT);
+boardSvg.setAttribute('viewBox', `0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`);
+
+// Start the game!
+newGame();
+</script>
+</body>
+</html>
